@@ -6,6 +6,8 @@ import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { MatchesModule } from './matches/matches.module.js';
+import { BallsModule } from './balls/balls.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -19,6 +21,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PrismaModule,
     RedisModule,
     AuthModule,
+    MatchesModule,
+    BallsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
