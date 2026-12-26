@@ -4,6 +4,7 @@ import {
   Get,
   ServiceUnavailableException,
 } from '@nestjs/common';
+
 import { AppService } from './app.service.js';
 import { PrismaService } from './prisma/prisma.service.js';
 import { RedisService } from './redis/redis.service.js';
