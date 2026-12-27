@@ -38,6 +38,11 @@ interface BallEvent {
   };
 }
 
+interface ChatEvent {
+  type: 'chat:message';
+  message: Record<string, unknown>;
+}
+
 interface ReplaySession {
   matchId: string;
   replaying: boolean;
@@ -240,6 +245,10 @@ export class BallsGateway
         void this.flushSession(client, session);
       }
     }
+  }
+
+  publishChat(matchId: string, event: ChatEvent): void {
+    this.server.to(this.roomName(matchId)).emit('chat:message', event);
   }
 
   private async flushSession(
