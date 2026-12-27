@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateBallDto } from './dto/create-ball.dto.js';
 import { BallsGateway } from './balls.gateway.js';
 import { PredictionsService } from '../predictions/predictions.service.js';
+import { AiService } from '../ai/ai.service.js';
 
 @Injectable()
 export class BallsService {
@@ -16,6 +17,7 @@ export class BallsService {
     private readonly prisma: PrismaService,
     private readonly ballsGateway: BallsGateway,
     private readonly predictionsService: PredictionsService,
+    private readonly aiService: AiService,
   ) {}
 
   private validateDelivery(dto: CreateBallDto): void {
@@ -172,6 +174,10 @@ export class BallsService {
       type: 'ball',
       ...result,
     });
+
+    void Promise.resolve(this.aiService.generateCommentary(result.ball.id)).catch(
+      () => undefined,
+    );
 
     if (result.ball.isLegal && result.score.legalBalls === 0) {
       void Promise.resolve(

@@ -43,6 +43,13 @@ interface ChatEvent {
   message: Record<string, unknown>;
 }
 
+interface CommentaryEvent {
+  type: 'ball:commentary';
+  ballId: string;
+  seq: number;
+  commentary: string;
+}
+
 interface ReplaySession {
   matchId: string;
   replaying: boolean;
@@ -249,6 +256,10 @@ export class BallsGateway
 
   publishChat(matchId: string, event: ChatEvent): void {
     this.server.to(this.roomName(matchId)).emit('chat:message', event);
+  }
+
+  publishCommentary(matchId: string, event: CommentaryEvent): void {
+    this.server.to(this.roomName(matchId)).emit('ball:commentary', event);
   }
 
   private async flushSession(

@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { BallsService } from './balls.service.js';
 import { BallsGateway } from './balls.gateway.js';
 import { PredictionsService } from '../predictions/predictions.service.js';
+import { AiService } from '../ai/ai.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('BallsService', () => {
@@ -35,6 +36,10 @@ describe('BallsService', () => {
     settleOver: vi.fn().mockResolvedValue(undefined),
   };
 
+  const aiServiceMock = {
+    generateCommentary: vi.fn().mockResolvedValue(undefined),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
 
@@ -57,6 +62,10 @@ describe('BallsService', () => {
         {
           provide: PredictionsService,
           useValue: predictionsServiceMock,
+        },
+        {
+          provide: AiService,
+          useValue: aiServiceMock,
         },
       ],
     }).compile();
@@ -101,6 +110,9 @@ describe('BallsService', () => {
     expect(result.ball.isLegal).toBe(true);
     expect(result.score.totalRuns).toBe(1);
     expect(result.score.overs).toBe('0.1');
+    expect(aiServiceMock.generateCommentary).toHaveBeenCalledWith(
+      result.ball.id,
+    );
   });
 
   it('should count a wide as a delivery but not a legal ball', async () => {

@@ -10,6 +10,7 @@ import { MatchesModule } from './matches/matches.module.js';
 import { BallsModule } from './balls/balls.module.js';
 import { PredictionsModule } from './predictions/predictions.module.js';
 import { ChatModule } from './chat/chat.module.js';
+import { AiModule } from './ai/ai.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -27,6 +28,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BallsModule,
     PredictionsModule,
     ChatModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],
