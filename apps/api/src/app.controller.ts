@@ -1,9 +1,5 @@
 
-import {
-  Controller,
-  Get,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 
 import { AppService } from './app.service.js';
 import { PrismaService } from './prisma/prisma.service.js';
@@ -23,28 +19,9 @@ export class AppController {
   }
 
   @Get('api/health')
-  async getHealth() {
-    const [database, redis] = await Promise.allSettled([
-      this.prisma.$queryRaw`SELECT 1`,
-      this.redis.ping(),
-    ]);
-
-    const databaseConnected = database.status === 'fulfilled';
-    const redisConnected = redis.status === 'fulfilled';
-
-    const health = {
-      status: databaseConnected ? 'ok' : 'error',
-      database: databaseConnected ? 'connected' : 'disconnected',
-      redis: redisConnected ? 'connected' : 'disconnected',
-    };
-
-    // Redis is an optional cache/rate-limit dependency. RedisService falls
-    // back to an in-memory limiter when it is unavailable, so it should not
-    // make Render's readiness check fail.
-    if (!databaseConnected) {
-      throw new ServiceUnavailableException(health);
-    }
-
-    return health;
+  getHealth() {
+    // Prisma startup is awaited before the server listens, and Redis has an
+    // in-memory fallback. Keep Render's readiness probe dependency-free.
+    return { status: 'ok' };
   }
 }
