@@ -33,12 +33,15 @@ export class AppController {
     const redisConnected = redis.status === 'fulfilled';
 
     const health = {
-      status: databaseConnected && redisConnected ? 'ok' : 'error',
+      status: databaseConnected ? 'ok' : 'error',
       database: databaseConnected ? 'connected' : 'disconnected',
       redis: redisConnected ? 'connected' : 'disconnected',
     };
 
-    if (!databaseConnected || !redisConnected) {
+    // Redis is an optional cache/rate-limit dependency. RedisService falls
+    // back to an in-memory limiter when it is unavailable, so it should not
+    // make Render's readiness check fail.
+    if (!databaseConnected) {
       throw new ServiceUnavailableException(health);
     }
 
