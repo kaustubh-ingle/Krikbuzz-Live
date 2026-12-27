@@ -23,12 +23,6 @@ const migrationUrl =
   normalizePostgresUrl(process.env["DIRECT_URL"]) ??
   normalizePostgresUrl(process.env["DATABASE_URL"]);
 
-if (!migrationUrl) {
-  throw new Error(
-    "DIRECT_URL or DATABASE_URL must start with postgres:// or postgresql://",
-  );
-}
-
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
