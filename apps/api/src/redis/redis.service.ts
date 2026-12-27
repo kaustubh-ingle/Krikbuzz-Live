@@ -27,6 +27,7 @@ export class RedisService implements OnModuleDestroy {
   }
 
   async ping(): Promise<string> {
+    await this.ensureConnected();
     return this.client.ping();
   }
 
@@ -36,6 +37,7 @@ export class RedisService implements OnModuleDestroy {
     windowMs: number,
   ): Promise<boolean> {
     try {
+      await this.ensureConnected();
       const redisKey = `rate-limit:${key}`;
       const count = await this.client.incr(redisKey);
 
@@ -58,6 +60,12 @@ export class RedisService implements OnModuleDestroy {
 
       current.count += 1;
       return current.count <= limit;
+    }
+  }
+
+  private async ensureConnected(): Promise<void> {
+    if (this.client.status === 'wait') {
+      await this.client.connect();
     }
   }
 
