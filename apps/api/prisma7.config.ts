@@ -3,12 +3,38 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+function normalizePostgresUrl(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+
+  if (!trimmed) {
+    return undefined;
+  }
+
+  const unquoted =
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+      ? trimmed.slice(1, -1).trim()
+      : trimmed;
+
+  return /^postgres(?:ql)?:\/\//i.test(unquoted) ? unquoted : undefined;
+}
+
+const migrationUrl =
+  normalizePostgresUrl(process.env["DIRECT_URL"]) ??
+  normalizePostgresUrl(process.env["DATABASE_URL"]);
+
+if (!migrationUrl) {
+  throw new Error(
+    "DIRECT_URL or DATABASE_URL must start with postgres:// or postgresql://",
+  );
+}
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DIRECT_URL"],
+    url: migrationUrl,
   },
 });
