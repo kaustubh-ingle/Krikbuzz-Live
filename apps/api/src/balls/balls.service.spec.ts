@@ -4,6 +4,7 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { BallsService } from './balls.service.js';
+import { BallsGateway } from './balls.gateway.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('BallsService', () => {
@@ -25,6 +26,10 @@ describe('BallsService', () => {
     $transaction: vi.fn(),
   };
 
+  const ballsGatewayMock = {
+    publishBall: vi.fn(),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
 
@@ -39,6 +44,10 @@ describe('BallsService', () => {
         {
           provide: PrismaService,
           useValue: prismaMock,
+        },
+        {
+          provide: BallsGateway,
+          useValue: ballsGatewayMock,
         },
       ],
     }).compile();

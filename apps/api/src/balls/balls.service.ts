@@ -7,10 +7,14 @@ import {
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateBallDto } from './dto/create-ball.dto.js';
+import { BallsGateway } from './balls.gateway.js';
 
 @Injectable()
 export class BallsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ballsGateway: BallsGateway,
+  ) {}
 
   private validateDelivery(dto: CreateBallDto): void {
     const extraType = dto.extraType;
@@ -62,7 +66,7 @@ export class BallsService {
     const totalRuns = dto.batterRuns + dto.extras;
     const isWicket = dto.isWicket ?? false;
 
-    return this.prisma.$transaction(
+    const result = await this.prisma.$transaction(
       async (tx) => {
         const match = await tx.match.findUnique({
           where: { id: matchId },
@@ -88,10 +92,9 @@ export class BallsService {
         });
 
         const seq = (previousBall?.seq ?? 0) + 1;
-
         const overNumber = match.currentOver + 1;
 
-        // Count every delivery in this over, including wides and no-balls.
+        // Count every delivery, including wides and no-balls.
         const deliveryNumber =
           (await tx.ball.count({
             where: {
@@ -161,6 +164,14 @@ export class BallsService {
         isolationLevel: 'Serializable',
       },
     );
+
+    // Broadcast only after the database transaction commits.
+    this.ballsGateway.publishBall(matchId, {
+      type: 'ball',
+      ...result,
+    });
+
+    return result;
   }
 
   async findBalls(matchId: string, since = 0) {
