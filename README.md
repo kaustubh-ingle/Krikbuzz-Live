@@ -1,198 +1,150 @@
 # Krikbuzz Live
 
-**A real-time cricket match centre with an AI-assisted fan experience.**
+Krikbuzz Live is a mobile-first cricket match centre built with Next.js, NestJS, PostgreSQL, Prisma, Redis and Socket.IO. The application combines a live scoreboard, ordered ball replay, over predictions, a moderated fan chat, grounded match questions and asynchronous delivery commentary.
 
-Krikbuzz Live is an India-focused project being developed to bring live match information and interactive fan features into one place. The initial engineering foundation uses a Next.js web application, a NestJS API, PostgreSQL, Prisma and Redis.
+## Implementation status
 
-> **Development status:** This repository is under active development. The current codebase contains the application scaffolds, database schema and initial migration, local PostgreSQL/Redis configuration, and CI build workflows. Match APIs, authentication, live WebSocket delivery, predictions, chat and AI features are planned work and are not yet implemented.
+M1/M2 foundation and authentication, M3 realtime match centre, M4 predictions and leaderboard, M5 fan chat, M6 AI features and M7 frontend are implemented in `main`.
 
-## Project goals
+Implemented behaviour includes:
 
-The intended product experience is to bring together:
+- Public match and ball reads, with admin-only match/ball writes.
+- Authenticated `/ws?matchId=<id>&since=<seq>` Socket.IO delivery on path `/ws`.
+- Post-commit ball broadcast, ordered replay, reconnect, duplicate suppression and replay-to-live handoff.
+- Transactional one-prediction-per-user/match/innings/over rules, over-start locking, settlement and leaderboard ranking.
+- Persistent approved/rejected chat, five-message-per-user-per-ten-seconds throttling, configurable moderation and HTTP 422 abuse rejection.
+- Asynchronous one-line commentary jobs with an optional provider and deterministic no-secret fallback.
+- Ask the Match answers derived only from stored match/ball records, with an explicit unknown response when data is insufficient.
+- Responsive public match-centre UI with loading, empty, error and disconnected states. Scoreboard/feed/demo viewing does not require evaluator login; predictions and chat require a fan session.
 
-- A live cricket scoreboard and ball-by-ball timeline.
-- Real-time match updates with reconnect and missed-delivery replay.
-- Over-by-over fan predictions and a leaderboard.
-- Match-focused fan chat.
-- AI-generated ball commentary and a question-and-answer experience grounded in match data.
+## Stack
 
-These are product goals, not a claim that the features are already available in the current build. See [Implementation status](#implementation-status).
+| Layer | Technology |
+| --- | --- |
+| Web | Next.js 16, React 19, TypeScript, Socket.IO client |
+| API | NestJS 12, TypeScript, Socket.IO gateway |
+| Data | PostgreSQL 17, Prisma 7 |
+| Realtime/rate limit | Redis 7, Socket.IO |
+| Tests | Vitest, Supertest, Nest testing utilities |
 
-## Technology stack
+## Local setup
 
-| Area | Technology |
-|---|---|
-| Web application | Next.js 16, React 19, TypeScript |
-| API | NestJS 12, TypeScript |
-| Database | PostgreSQL 17 |
-| ORM and migrations | Prisma 7 |
-| Database driver | `pg` with `@prisma/adapter-pg` |
-| Cache / realtime infrastructure | Redis 7 (local service configured; application integration pending) |
-| CI | GitHub Actions |
+Prerequisites: Node.js 26, npm, Docker Desktop and Git.
 
-## Repository layout
+1. Copy the safe examples and set local-only values. Never commit the resulting files.
 
-```text
-Krikbuzz-Live/
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── apps/
-│   ├── api/
-│   │   ├── prisma/
-│   │   │   ├── migrations/
-│   │   │   └── schema.prisma
-│   │   └── src/
-│   │       ├── prisma/
-│   │       ├── app.controller.ts
-│   │       ├── app.module.ts
-│   │       ├── app.service.ts
-│   │       └── main.ts
-│   └── web/
-│       └── app/
-├── docker-compose.yml
-└── README.md
+   ```powershell
+   Copy-Item .env.example .env
+   Copy-Item apps/api/.env.example apps/api/.env
+   Copy-Item apps/web/.env.example apps/web/.env.local
+   ```
+
+2. Start PostgreSQL and Redis.
+
+   ```powershell
+   docker compose up -d
+   ```
+
+3. Prepare the API database and seed the safe showcase match.
+
+   ```powershell
+   cd apps/api
+   npm ci
+   npx prisma generate
+   npx prisma migrate dev
+   npm run db:seed
+   npm run start:dev
+   ```
+
+4. Start the web application in another terminal.
+
+   ```powershell
+   cd apps/web
+   npm ci
+   npm run dev
+   ```
+
+The web app is available at [http://localhost:3000](http://localhost:3000), and the API at `http://localhost:3001` when using the example environment. The web `.env.local` points to the API with `NEXT_PUBLIC_API_URL`.
+
+## API and realtime contract
+
+Public read endpoints:
+
+- `GET /api/matches`
+- `GET /api/matches/:matchId`
+- `GET /api/matches/:matchId/balls?since=<seq>`
+- `GET /api/matches/:matchId/predictions/leaderboard`
+- `GET /api/matches/:matchId/chat`
+- `POST /api/matches/:matchId/ask`
+- `GET /api/health`
+
+Protected endpoints use `Authorization: Bearer <JWT>`:
+
+- `POST /api/auth/signup` and `POST /api/auth/login`
+- `POST /api/matches/:matchId/predictions`
+- `POST /api/matches/:matchId/chat`
+- Admin-only `POST /api/matches` and `POST /api/matches/:matchId/balls`
+
+The public demo calls `GET /api/auth/demo` to obtain a short-lived, read-only signed viewer token. A WebSocket client connects with Socket.IO using `path: '/ws'`, query parameters `matchId` and `since`, and `auth.token`. The gateway accepts a normal JWT, validates the match UUID and match record, replays persisted balls in ascending sequence order, buffers live publishes during replay, then serializes the handoff. Events are `ball`, `ball:commentary`, `chat:message` and `replay:complete`.
+
+## AI and moderation configuration
+
+No provider credential is included in this repository. Set these values only in the hosting secret manager or an ignored local environment file:
+
+- `AI_PROVIDER_URL` and optional `AI_PROVIDER_API_KEY`: provider receiving a delivery context and returning `commentary` or `text`.
+- `MODERATION_PROVIDER_URL` and optional `MODERATION_PROVIDER_API_KEY`: provider receiving `{ text }` and returning `{ flagged: boolean, reason?: string }`.
+- `AI_REQUEST_TIMEOUT_MS`: timeout for both provider integrations; default is 3000 ms.
+
+When no provider URL is configured, commentary uses a transparent deterministic fallback from the stored delivery fields and moderation uses a small local abuse-term safety filter. A configured provider timeout or malformed response fails safely; it never delays the score feed or broadcasts a rejected message.
+
+## Production deployment
+
+`docker-compose.production.yml` defines PostgreSQL, Redis, the API and the standalone Next.js web container. It requires real values for `POSTGRES_PASSWORD` and `JWT_SECRET` supplied through the deployment platform, not committed files.
+
+```powershell
+docker compose --env-file .env -f docker-compose.production.yml up --build -d
+docker compose --env-file .env -f docker-compose.production.yml exec api npm run db:seed
 ```
 
-## Current database foundation
+The API container runs `prisma migrate deploy` before starting. Configure `WEB_PUBLIC_URL`, `API_PUBLIC_URL`, `WEB_ORIGIN`, `ENABLE_PUBLIC_DEMO`, database/Redis URLs and optional AI provider values in the hosting environment. The health endpoint is suitable for a load balancer/readiness probe and reports PostgreSQL and Redis separately.
 
-The Prisma schema currently defines:
+This repository contains deployment configuration but no hosting provider account or credentials. Therefore no deployed URL is claimed here. A deployment operator must provision the service, add the secret values, verify `GET /api/health` and the public web page in an incognito browser, and retain the service through 31 January 2027.
 
-- **User** — account identity, password hash field and FAN / ADMIN role.
-- **Match** — teams, match status and current score / innings state.
-- **Ball** — delivery-level data, including a per-match sequence number, runs, extras and wicket information.
-- **Prediction** — a user's prediction for a match innings and over, with a uniqueness constraint per user / match / innings / over.
-- **ChatMessage** — a match-associated user message and moderation status.
+## Verification commands
 
-The schema and initial migration are present. These models provide the data foundation; they do not by themselves implement the associated API behaviour.
+From `apps/api`:
 
-## Getting started
-
-### Prerequisites
-
-- Git
-- Node.js (Node 26 is the version currently used for development and CI)
-- npm
-- Docker Desktop with Docker Compose
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/kaustubh-ingle/Krikbuzz-Live.git
-cd Krikbuzz-Live
-```
-
-### 2. Configure the local database password
-
-Create a root-level `.env` file beside `docker-compose.yml`:
-
-```dotenv
-POSTGRES_PASSWORD=replace_with_a_strong_local_password
-```
-
-This value is required by Docker Compose and must not be committed. The repository's ignore rules exclude local `.env` files.
-
-### 3. Start PostgreSQL and Redis
-
-```bash
-docker compose up -d
-docker compose ps
-```
-
-PostgreSQL is exposed locally on port `5432`; Redis is exposed locally on port `6379`. The Compose file includes health checks and a persistent PostgreSQL volume.
-
-### 4. Configure the API database connection
-
-Create `apps/api/.env`:
-
-```dotenv
-DATABASE_URL="postgresql://krikbuzz:YOUR_LOCAL_PASSWORD@localhost:5432/krikbuzz?schema=public"
-```
-
-Use the same local password configured in the root `.env` file. Do not commit either environment file.
-
-### 5. Install API dependencies and prepare Prisma
-
-```bash
-cd apps/api
-npm ci
-npx prisma generate
-npx prisma migrate dev
-```
-
-### 6. Start the applications
-
-In one terminal, from `apps/api`:
-
-```bash
-npm run start:dev
-```
-
-In another terminal, from `apps/web`:
-
-```bash
-npm ci
-npm run dev
-```
-
-The Next.js development server is normally available at [http://localhost:3000](http://localhost:3000). The API currently starts with its basic NestJS scaffold; application endpoints are still being developed.
-
-## Useful development commands
-
-Run these from the relevant application directory.
-
-**API — `apps/api`**
-
-```bash
-npm run build
+```powershell
 npm test
-npm run test:cov
+npm run test:e2e
+npm run build
+npm run lint
 npx prisma validate
-npx prisma migrate status
 ```
 
-**Web — `apps/web`**
+From `apps/web`:
 
-```bash
+```powershell
 npm run build
 npm run lint
 ```
 
-## Implementation status
+The integration suite uses mocked infrastructure so it is deterministic without local PostgreSQL or Redis. A full deployed smoke test still requires the configured services.
 
-| Area | Current status |
-|---|---|
-| Next.js and NestJS application scaffolds | Present |
-| PostgreSQL and Redis local containers | Configured in Docker Compose |
-| Prisma schema and initial migration | Present |
-| CI build workflows | Configured |
-| Signup, login and server-enforced roles | Not implemented |
-| Match and ball APIs | Not implemented |
-| WebSocket live feed and replay | Not implemented |
-| Prediction submission and scoring | Not implemented |
-| Realtime chat and moderation | Not implemented |
-| AI commentary and match Q&A | Not implemented |
-| Completed responsive match-centre UI | Not implemented |
+## Security and secrets
 
-## Continuous integration
+Do not commit `.env`, `.env.local`, passwords, JWTs, API keys, private URLs containing credentials or generated secrets. Use the example files as templates only. Public demo tokens are short-lived and read-only for the realtime viewer; admin match/ball ingestion remains role-protected.
 
-GitHub Actions runs separate backend and frontend jobs on pushes and pull requests targeting `main`. The workflow installs dependencies and builds each application; the backend job also generates the Prisma client.
+## Repository layout
 
-## Architecture
-
-The current structure and intended evolution of the system are described in [ARCHITECTURE.md](./ARCHITECTURE.md). That document distinguishes existing components from planned runtime flows.
-
-## Security notes
-
-- Never commit `.env` files, database passwords, API keys, access tokens or production credentials.
-- Use strong, unique secrets for local and deployed environments.
-- The database password in Docker Compose is supplied through the root `.env` file rather than being hardcoded in the Compose configuration.
-- Before deployment, configure secrets through the hosting platform's environment-variable manager.
-
-## Contributing
-
-This project is being built incrementally. Before adding a feature, review the current implementation and architecture documentation, keep secrets out of source control, and run the relevant build and test commands.
-
-## License
-
-No open-source license has been added yet. Unless a license is added, the repository is publicly viewable but reuse and redistribution are not automatically granted.
+```text
+apps/api/src/auth          JWT signup/login, demo viewer and role guards
+apps/api/src/matches       match metadata and public read API
+apps/api/src/balls         transactional ball ingestion and realtime gateway
+apps/api/src/predictions   prediction locking, settlement and leaderboard
+apps/api/src/chat          persistent moderated chat and rate limit
+apps/api/src/ai            asynchronous commentary and grounded Q&A
+apps/api/prisma            schema, migrations and safe showcase seed
+apps/web/app               mobile-first match-centre application
+docker-compose.production.yml
+```

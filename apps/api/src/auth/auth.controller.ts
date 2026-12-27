@@ -32,6 +32,11 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  @Get('demo')
+  demo() {
+    return this.authService.createDemoSession();
+  }
+
   @Get('profile')
   @UseGuards(JwtAuthGuard)
   getProfile(@CurrentUser() user: AuthenticatedUser) {

@@ -70,6 +70,33 @@ export class AuthService {
     return this.createAuthResponse(user);
   }
 
+  async createDemoSession() {
+    if (process.env.ENABLE_PUBLIC_DEMO === 'false') {
+      throw new UnauthorizedException('Public demo is disabled');
+    }
+
+    const token = await this.jwtService.signAsync(
+      {
+        sub: 'public-demo-viewer',
+        email: 'demo-viewer@local.invalid',
+        role: 'FAN',
+        demo: true,
+      },
+      { expiresIn: '15m' },
+    );
+
+    return {
+      token,
+      user: {
+        id: 'public-demo-viewer',
+        name: 'Demo viewer',
+        email: 'demo-viewer@local.invalid',
+        role: 'FAN',
+      },
+      readOnly: true,
+    };
+  }
+
   private async createAuthResponse(user: {
     id: string;
     name: string;

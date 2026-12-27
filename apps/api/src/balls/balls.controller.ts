@@ -20,12 +20,11 @@ import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 
 @Controller('api/matches/:matchId/balls')
-@UseGuards(JwtAuthGuard)
 export class BallsController {
   constructor(private readonly ballsService: BallsService) {}
 
   @Post()
-  @UseGuards(RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   addBall(
     @Param('matchId', ParseUUIDPipe) matchId: string,

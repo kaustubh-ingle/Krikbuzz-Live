@@ -1,7 +1,7 @@
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from './auth.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -18,6 +18,7 @@ describe('AuthService', () => {
 
   const mockJwtService = {
     sign: vi.fn(),
+    signAsync: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -40,7 +41,31 @@ describe('AuthService', () => {
     service = module.get<AuthService>(AuthService);
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('creates a short-lived read-only demo session without a database user', async () => {
+    mockJwtService.signAsync.mockResolvedValue('demo-token');
+
+    await expect(service.createDemoSession()).resolves.toEqual({
+      token: 'demo-token',
+      user: {
+        id: 'public-demo-viewer',
+        name: 'Demo viewer',
+        email: 'demo-viewer@local.invalid',
+        role: 'FAN',
+      },
+      readOnly: true,
+    });
+
+    expect(mockJwtService.signAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ demo: true, role: 'FAN' }),
+      { expiresIn: '15m' },
+    );
   });
 });

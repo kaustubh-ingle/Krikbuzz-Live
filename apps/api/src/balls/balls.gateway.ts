@@ -116,10 +116,20 @@ export class BallsGateway
 
     const payload = await this.jwtService.verifyAsync<{
       sub: string;
+      demo?: boolean;
     }>(token);
 
     if (!payload.sub) {
       throw new UnauthorizedException('Invalid token payload');
+    }
+
+    if (payload.demo === true && process.env.ENABLE_PUBLIC_DEMO !== 'false') {
+      return {
+        id: 'public-demo-viewer',
+        name: 'Demo viewer',
+        email: 'demo-viewer@local.invalid',
+        role: 'FAN',
+      };
     }
 
     const user = await this.prisma.user.findUnique({

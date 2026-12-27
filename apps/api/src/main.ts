@@ -9,6 +9,16 @@ async function bootstrap() {
     instrument: ObserveInstrument,
   });
 
+  const configuredOrigins = process.env.WEB_ORIGIN
+    ?.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  app.enableCors({
+    origin: configuredOrigins?.length ? configuredOrigins : true,
+    credentials: true,
+  });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
