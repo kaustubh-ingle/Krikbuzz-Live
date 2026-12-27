@@ -72,7 +72,7 @@ type CommentaryEvent = {
   commentary: string;
 };
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "")\n  .trim()\n  .replace(/\\/+$/, "");
 const DEMO_MATCH: Match = {
   id: "00000000-0000-4000-8000-000000000001",
   name: "Krikbuzz Showcase",
