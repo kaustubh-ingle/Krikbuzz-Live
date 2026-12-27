@@ -13,6 +13,7 @@ describe('BallsService', () => {
   let service: BallsService;
 
   const tx = {
+    $queryRaw: vi.fn(),
     match: {
       findUnique: vi.fn(),
       update: vi.fn(),

@@ -72,6 +72,10 @@ export class BallsService {
 
     const result = await this.prisma.$transaction(
       async (tx) => {
+        await tx.$queryRaw`
+          SELECT "id" FROM "Match" WHERE "id" = ${matchId} FOR UPDATE
+        `;
+
         const match = await tx.match.findUnique({
           where: { id: matchId },
         });

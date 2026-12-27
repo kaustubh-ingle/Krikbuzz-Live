@@ -13,6 +13,7 @@ describe('PredictionsService', () => {
   let service: PredictionsService;
 
   const tx = {
+    $queryRaw: vi.fn(),
     match: { findUnique: vi.fn() },
     ball: { findFirst: vi.fn(), findMany: vi.fn() },
     prediction: {
