@@ -8,6 +8,7 @@ import { RedisModule } from './redis/redis.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { MatchesModule } from './matches/matches.module.js';
 import { BallsModule } from './balls/balls.module.js';
+import { PredictionsModule } from './predictions/predictions.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -23,6 +24,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     MatchesModule,
     BallsModule,
+    PredictionsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

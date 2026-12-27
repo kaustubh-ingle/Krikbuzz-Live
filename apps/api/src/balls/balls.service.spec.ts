@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { BallsService } from './balls.service.js';
 import { BallsGateway } from './balls.gateway.js';
+import { PredictionsService } from '../predictions/predictions.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('BallsService', () => {
@@ -30,6 +31,10 @@ describe('BallsService', () => {
     publishBall: vi.fn(),
   };
 
+  const predictionsServiceMock = {
+    settleOver: vi.fn().mockResolvedValue(undefined),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
 
@@ -48,6 +53,10 @@ describe('BallsService', () => {
         {
           provide: BallsGateway,
           useValue: ballsGatewayMock,
+        },
+        {
+          provide: PredictionsService,
+          useValue: predictionsServiceMock,
         },
       ],
     }).compile();

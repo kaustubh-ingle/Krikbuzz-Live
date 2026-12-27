@@ -8,12 +8,14 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateBallDto } from './dto/create-ball.dto.js';
 import { BallsGateway } from './balls.gateway.js';
+import { PredictionsService } from '../predictions/predictions.service.js';
 
 @Injectable()
 export class BallsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ballsGateway: BallsGateway,
+    private readonly predictionsService: PredictionsService,
   ) {}
 
   private validateDelivery(dto: CreateBallDto): void {
@@ -170,6 +172,16 @@ export class BallsService {
       type: 'ball',
       ...result,
     });
+
+    if (result.ball.isLegal && result.score.legalBalls === 0) {
+      void Promise.resolve(
+        this.predictionsService.settleOver(
+          matchId,
+          result.ball.innings,
+          result.ball.overNumber,
+        ),
+      ).catch(() => undefined);
+    }
 
     return result;
   }
