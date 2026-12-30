@@ -135,6 +135,8 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [chatText, setChatText] = useState("");
@@ -270,6 +272,45 @@ export default function Home() {
       setAuthOpen(false); setPassword("");
     } catch (loginError) { setAuthError(loginError instanceof Error ? loginError.message : "Login failed"); }
   }
+  async function handleSignup(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+  setAuthError(null);
+
+  try {
+    const session = await apiRequest<{ token: string; user: User }>(
+      "/api/auth/signup",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+        }),
+      },
+    );
+
+    setAuthToken(session.token);
+    setUser(session.user);
+
+    window.localStorage.setItem("krikbuzz-token", session.token);
+    window.localStorage.setItem(
+      "krikbuzz-user",
+      JSON.stringify(session.user),
+    );
+
+    setAuthOpen(false);
+    setName("");
+    setEmail("");
+    setPassword("");
+    setAuthMode("login");
+  } catch (signupError) {
+    setAuthError(
+      signupError instanceof Error
+        ? signupError.message
+        : "Registration failed",
+    );
+  }
+}
 
   function logout() {
     setAuthToken(null); setUser(null); window.localStorage.removeItem("krikbuzz-token"); window.localStorage.removeItem("krikbuzz-user");
@@ -317,14 +358,80 @@ export default function Home() {
         </div>
       </header>
 
-      {authOpen && !user && <form className="auth-panel" onSubmit={handleLogin} aria-label="Fan sign in form">
-        <label htmlFor="email">Email</label><input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-        <label htmlFor="password">Password</label><input id="password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-        {authError && <p className="form-error" role="alert">{authError}</p>}<button className="button button-primary" type="submit">Sign in</button>
-        <p className="helper-text">Public scoreboard and demo feed do not require an account.</p>
-      </form>}
-      {error && <div className="notice" role="alert">{error}</div>}
-      {demoMode && <div className="demo-banner">Demo mode · sample data is shown locally until the API is available.</div>}
+      {authOpen && !user && (
+  <form
+    className="auth-panel"
+    onSubmit={authMode === "login" ? handleLogin : handleSignup}
+    aria-label="Fan authentication form"
+  >
+    <h2>{authMode === "login" ? "Fan sign in" : "Create fan account"}</h2>
+
+    {authMode === "signup" && (
+      <>
+        <label htmlFor="name">Full name</label>
+        <input
+          id="name"
+          type="text"
+          autoComplete="name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+          minLength={2}
+        />
+      </>
+    )}
+
+    <label htmlFor="email">Email</label>
+    <input
+      id="email"
+      type="email"
+      autoComplete="email"
+      value={email}
+      onChange={(event) => setEmail(event.target.value)}
+      required
+    />
+
+    <label htmlFor="password">Password</label>
+    <input
+      id="password"
+      type="password"
+      autoComplete={
+        authMode === "login" ? "current-password" : "new-password"
+      }
+      value={password}
+      onChange={(event) => setPassword(event.target.value)}
+      required
+      minLength={8}
+    />
+
+    {authError && (
+      <p className="form-error" role="alert">
+        {authError}
+      </p>
+    )}
+
+    <button className="button button-primary" type="submit">
+      {authMode === "login" ? "Sign in" : "Create account"}
+    </button>
+
+    <p className="helper-text">
+      {authMode === "login"
+        ? "New to Krikbuzz? Create your fan account."
+        : "Already registered? Sign in instead."}
+    </p>
+
+    <button
+      className="button button-quiet"
+      type="button"
+      onClick={() => {
+        setAuthMode(authMode === "login" ? "signup" : "login");
+        setAuthError(null);
+      }}
+    >
+      {authMode === "login" ? "Create account" : "Back to sign in"}
+    </button>
+  </form>
+)}
 
       <section className="match-selector" aria-label="Match selector"><label htmlFor="match-select">Match</label><select id="match-select" value={match.id} onChange={(event) => { const selected = matches.find((item) => item.id === event.target.value); if (selected) setMatch(selected); }}>{matches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></section>
 
